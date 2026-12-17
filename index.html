@@ -24,22 +24,37 @@
       <a-entity id="pravy-paprsek" paprsek-ruky="ruka: right"></a-entity>
     </a-entity>
 
-    <!-- ===== SCÉNA: sem patří objekty aplikace (ukázku nahraďte) ===== -->
-    <a-sky color="#a9d8ff"></a-sky>
-    <a-plane rotation="-90 0 0" width="20" height="20" color="#7bb661"></a-plane>
+    <!-- ===== SCÉNA: Věž v prázdnotě ===== -->
+    <a-sky color="#2b1055"></a-sky>
 
-    <!-- Namiř paprskem z ruky a štípni prsty (na PC klik myší) -->
-    <a-box class="clickable" zmen-barvu position="0 1.5 -2.5" color="#e74c3c"></a-box>
+    <!-- Plovoucí podstavec pod věží (vrch ve výšce 0.55 m) -->
+    <a-cylinder position="0 0.53 -0.45" radius="0.2" height="0.04" color="#ffffff"></a-cylinder>
 
-    <!-- Stůl s objekty na dosah ruky -->
-    <a-box position="0 0.4 -0.55" width="1" height="0.8" depth="0.4" color="#8d6e63"></a-box>
-    <!-- Chyť rukou -->
-    <a-sphere grabbable zmen-barvu="udalost: uchopeno" position="-0.2 0.9 -0.5" radius="0.07" color="#3498db"></a-sphere>
-    <!-- Tlačítko: zmáčkni ukazováčkem (na PC klik myší) -->
-    <a-cylinder position="0.2 0.81 -0.5" radius="0.075" height="0.02" color="#444"></a-cylinder>
-    <a-cylinder tlacitko zmen-barvu="udalost: dotyk" position="0.2 0.835 -0.5" radius="0.06" height="0.03" color="#f1c40f"></a-cylinder>
+    <!-- Věž: bloky vytvoří komponenta "vez" (vrch podstavce = pozice věže) -->
+    <a-entity id="vez" vez="skore: #skore; konec: #konec" position="0 0.55 -0.45"></a-entity>
 
-    <a-text value="Ahoj VR!" position="0 2.4 -2.5" align="center" width="4" color="#222"></a-text>
+    <!-- Tlačítko Znovu: zmáčkni prstem -->
+    <a-cylinder position="0.3 0.68 -0.4" radius="0.06" height="0.02" color="#444"></a-cylinder>
+    <a-cylinder tlacitko restart-hry="vez: #vez" position="0.3 0.705 -0.4" radius="0.05" height="0.03" color="#2ecc71"></a-cylinder>
+    <a-text value="Znovu" position="0.3 0.78 -0.4" align="center" width="2" color="#ffffff"></a-text>
+
+    <!-- Texty -->
+    <a-text id="skore" value="Skore: 0" position="0 1.7 -1.5" align="center" width="3" color="#ffca3a"></a-text>
+    <a-text id="konec" value="KONEC! Vez spadla" visible="false" position="0 1.45 -1.5" align="center" width="3" color="#ff595e"></a-text>
+
+    <!-- Tvary létající kolem hráče -->
+    <a-sphere   poletujici="polomer: 2.5; vyska: 1.5; rychlost: 0.20; faze: 0"   radius="0.2"  color="#ffadad"></a-sphere>
+    <a-box      poletujici="polomer: 3.0; vyska: 2.4; rychlost: -0.15; faze: 0.5" width="0.3" height="0.3" depth="0.3" color="#ffd6a5"></a-box>
+    <a-cone     poletujici="polomer: 3.5; vyska: 0.8; rychlost: 0.12; faze: 1.0" radius-bottom="0.2" height="0.4" color="#fdffb6"></a-cone>
+    <a-torus    poletujici="polomer: 4.0; vyska: 2.8; rychlost: -0.10; faze: 1.6" radius="0.25" radius-tubular="0.05" color="#caffbf"></a-torus>
+    <a-sphere   poletujici="polomer: 4.5; vyska: 1.2; rychlost: 0.08; faze: 2.1" radius="0.3"  color="#9bf6ff"></a-sphere>
+    <a-box      poletujici="polomer: 2.2; vyska: 2.0; rychlost: 0.25; faze: 2.7" width="0.2" height="0.2" depth="0.2" color="#a0c4ff"></a-box>
+    <a-cone     poletujici="polomer: 3.2; vyska: 3.0; rychlost: -0.18; faze: 3.3" radius-bottom="0.15" height="0.35" color="#bdb2ff"></a-cone>
+    <a-torus    poletujici="polomer: 2.8; vyska: 0.6; rychlost: 0.14; faze: 3.9" radius="0.2" radius-tubular="0.04" color="#ffc6ff"></a-torus>
+    <a-sphere   poletujici="polomer: 3.8; vyska: 2.2; rychlost: -0.11; faze: 4.4" radius="0.15" color="#ff595e"></a-sphere>
+    <a-box      poletujici="polomer: 4.8; vyska: 1.8; rychlost: 0.09; faze: 5.0" width="0.4" height="0.4" depth="0.4" color="#8ac926"></a-box>
+    <a-cone     poletujici="polomer: 2.6; vyska: 2.6; rychlost: 0.22; faze: 5.5" radius-bottom="0.12" height="0.3" color="#1982c4"></a-cone>
+    <a-torus    poletujici="polomer: 4.2; vyska: 1.0; rychlost: -0.13; faze: 6.0" radius="0.3" radius-tubular="0.06" color="#ffca3a"></a-torus>
 
   </a-scene>
 </body>
