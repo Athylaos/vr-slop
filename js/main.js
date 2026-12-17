@@ -464,3 +464,46 @@ AFRAME.registerComponent('hvezdy', {
     this.el.object3D.rotation.y += 0.005 * Math.min(delta, 100) / 1000;
   }
 });
+
+// Tančící zlobr: poskakuje do rytmu, kroutí boky, mává rukama a kýve hlavou.
+// Animuje díly podle tříd: .telo, .ruka-l, .ruka-p, .hlava, .noha-l, .noha-p.
+AFRAME.registerComponent('tancici-zlobr', {
+  schema: {
+    tempo: { type: 'number', default: 2 } // dob za sekundu
+  },
+  init: function () {
+    var el = this.el;
+    this.dily = {};
+    ['telo', 'ruka-l', 'ruka-p', 'hlava', 'noha-l', 'noha-p'].forEach(function (nazev) {
+      var d = el.querySelector('.' + nazev);
+      if (d) { this.dily[nazev] = d.object3D; }
+    }, this);
+  },
+  tick: function (cas) {
+    var t = cas / 1000 * this.data.tempo * Math.PI; // jedna doba = půl periody
+    var d = this.dily;
+    // Poskakování celého zlobra
+    this.el.object3D.position.y = Math.abs(Math.sin(t)) * 0.12;
+    this.el.object3D.rotation.y = Math.sin(t * 0.25) * 0.6;
+    if (d.telo) {
+      d.telo.rotation.y = Math.sin(t) * 0.35;
+      d.telo.rotation.z = Math.sin(t * 0.5) * 0.12;
+    }
+    // Ruce střídavě nahoru (disco pohyb)
+    if (d['ruka-l']) {
+      d['ruka-l'].rotation.z = -2.2 - Math.sin(t) * 0.6;
+      d['ruka-l'].rotation.x = Math.sin(t * 0.5) * 0.5;
+    }
+    if (d['ruka-p']) {
+      d['ruka-p'].rotation.z = 0.4 + Math.max(0, Math.sin(t * 0.5)) * 1.8;
+      d['ruka-p'].rotation.x = -Math.cos(t) * 0.4;
+    }
+    if (d.hlava) {
+      d.hlava.rotation.x = Math.sin(t * 2) * 0.12;
+      d.hlava.rotation.z = Math.sin(t) * 0.15;
+    }
+    // Nohy se střídavě zvedají
+    if (d['noha-l']) { d['noha-l'].rotation.x = Math.max(0, Math.sin(t)) * -0.4; }
+    if (d['noha-p']) { d['noha-p'].rotation.x = Math.max(0, -Math.sin(t)) * -0.4; }
+  }
+});

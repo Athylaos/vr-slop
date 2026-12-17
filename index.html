@@ -58,6 +58,49 @@
     <a-text id="skore" value="Skore: 0" position="0 1.7 -1.5" align="center" width="3" color="#ffca3a"></a-text>
     <a-text id="konec" value="KONEC! Vez spadla" visible="false" position="0 1.45 -1.5" align="center" width="3" color="#ff595e"></a-text>
 
+    <!-- Tančící zelený zlobr na plovoucím tanečním parketu (vpravo vzadu) -->
+    <a-entity position="2.8 0.3 -4.5" rotation="0 -30 0">
+      <a-cylinder radius="0.8" height="0.08" position="0 -0.04 0" color="#ff8fab"></a-cylinder>
+      <a-torus radius="0.8" radius-tubular="0.03" rotation="90 0 0" color="#ffca3a"></a-torus>
+      <a-entity tancici-zlobr>
+        <!-- Nohy a boty -->
+        <a-cylinder class="noha-l" radius="0.1" height="0.6" position="-0.14 0.3 0" color="#6d4c2f"></a-cylinder>
+        <a-cylinder class="noha-p" radius="0.1" height="0.6" position="0.14 0.3 0" color="#6d4c2f"></a-cylinder>
+        <a-box width="0.16" height="0.08" depth="0.26" position="-0.14 0.04 0.04" color="#3e2a1a"></a-box>
+        <a-box width="0.16" height="0.08" depth="0.26" position="0.14 0.04 0.04" color="#3e2a1a"></a-box>
+        <!-- Tělo: horní část se kroutí v bocích -->
+        <a-entity class="telo" position="0 0.6 0">
+          <a-sphere radius="0.36" scale="1 1.1 0.85" position="0 0.32 0" color="#f2ecd0"></a-sphere>
+          <a-box width="0.2" height="0.55" depth="0.05" position="-0.2 0.35 0.27" rotation="0 15 0" color="#7a5230"></a-box>
+          <a-box width="0.2" height="0.55" depth="0.05" position="0.2 0.35 0.27" rotation="0 -15 0" color="#7a5230"></a-box>
+          <a-torus radius="0.31" radius-tubular="0.04" rotation="90 0 0" position="0 0.06 0" scale="1 0.85 1" color="#3e2a1a"></a-torus>
+          <!-- Ruce: otáčí se v ramenou -->
+          <a-entity class="ruka-l" position="-0.4 0.55 0">
+            <a-cylinder radius="0.08" height="0.5" position="0 -0.25 0" color="#8cc63f"></a-cylinder>
+            <a-sphere radius="0.1" position="0 -0.52 0" color="#8cc63f"></a-sphere>
+          </a-entity>
+          <a-entity class="ruka-p" position="0.4 0.55 0">
+            <a-cylinder radius="0.08" height="0.5" position="0 -0.25 0" color="#8cc63f"></a-cylinder>
+            <a-sphere radius="0.1" position="0 -0.52 0" color="#8cc63f"></a-sphere>
+          </a-entity>
+          <!-- Hlava s trubkovitýma ušima -->
+          <a-entity class="hlava" position="0 0.75 0">
+            <a-sphere radius="0.24" scale="1.05 1 1" position="0 0.18 0" color="#8cc63f"></a-sphere>
+            <a-cylinder radius="0.035" height="0.14" position="-0.25 0.26 0" rotation="0 0 70" color="#8cc63f"></a-cylinder>
+            <a-cone radius-bottom="0.06" radius-top="0.03" height="0.06" position="-0.33 0.29 0" rotation="0 0 70" color="#8cc63f"></a-cone>
+            <a-cylinder radius="0.035" height="0.14" position="0.25 0.26 0" rotation="0 0 -70" color="#8cc63f"></a-cylinder>
+            <a-cone radius-bottom="0.06" radius-top="0.03" height="0.06" position="0.33 0.29 0" rotation="0 0 -70" color="#8cc63f"></a-cone>
+            <a-sphere radius="0.04" position="-0.09 0.24 0.21" color="#ffffff"></a-sphere>
+            <a-sphere radius="0.04" position="0.09 0.24 0.21" color="#ffffff"></a-sphere>
+            <a-sphere radius="0.02" position="-0.09 0.24 0.245" color="#3e2a1a"></a-sphere>
+            <a-sphere radius="0.02" position="0.09 0.24 0.245" color="#3e2a1a"></a-sphere>
+            <a-sphere radius="0.05" position="0 0.17 0.24" color="#7fb236"></a-sphere>
+            <a-box width="0.16" height="0.025" depth="0.02" position="0 0.08 0.22" color="#3e2a1a"></a-box>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
     <!-- Tvary létající kolem hráče -->
     <a-sphere   poletujici="polomer: 2.5; vyska: 1.5; rychlost: 0.20; faze: 0"   radius="0.2"  color="#ffadad"></a-sphere>
     <a-box      poletujici="polomer: 3.0; vyska: 2.4; rychlost: -0.15; faze: 0.5" width="0.3" height="0.3" depth="0.3" color="#ffd6a5"></a-box>
