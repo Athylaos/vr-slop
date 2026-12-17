@@ -172,17 +172,13 @@ AFRAME.registerComponent('vez', {
   }
 });
 
-// Blok věže: po chycení se vytáhne z věže. Po puštění:
-//  - pomalý pohyb ruky (jen pustí) -> blok padá dolů (když padá přes terč, trefí ho),
-//  - hod skoro přímo na terč (odchylka do 15°) -> lehká asistence: výšku a sílu hodu
-//    dopočítá (blok doletí do správné vzdálenosti), do strany opraví jen polovinu chyby,
-//  - hod jinam -> blok letí směrem hodu a padá.
+// Blok věže: po chycení se vytáhne z věže. Po puštění letí rychlostí ruky
+// (bez asistence míření) a padá gravitací. Když proletí terčem, hráč dostane body.
 // Pozice se měří ve světových souřadnicích (v ruce může být blok připojený k ruce).
-// Na PC: klik myší blok vytáhne a sám ho hodí do náhodného terče.
+// Na PC: klik myší blok vytáhne a sám ho hodí do náhodného terče (jen pro testování).
 var GRAVITACE = 9.8;
-var MIN_RYCHLOST_HODU = 0.5;   // m/s, pomalejší pohyb = jen puštění
-var MAX_ODCHYLKA_MIRENI = 15;  // stupně
-var OPRAVA_DO_STRANY = 0.5;    // 0 = žádná, 1 = úplná oprava míření do strany
+var ZESILENI_HODU = 1.3; // ruka při puštění zpomaluje, hod trochu zesílíme
+
 AFRAME.registerComponent('jenga-blok', {
   init: function () {
     var self = this;
@@ -204,10 +200,7 @@ AFRAME.registerComponent('jenga-blok', {
     el.addEventListener('pusteno', function () {
       if (!self.drzeny) { return; }
       self.drzeny = false;
-      var v = self.rychlostRuky();
-      if (v.length() < MIN_RYCHLOST_HODU) { self.hod(new THREE.Vector3()); return; }
-      var terc = self.tercVeSmeru(v);
-      self.hod(terc ? self.doletNaTerc(terc, v) : v.multiplyScalar(1.3));
+      self.hod(self.rychlostRuky().multiplyScalar(ZESILENI_HODU));
     });
     // Klik myší na PC = vytažení a automatický hod. V brýlích se bloky chytají rukou.
     el.addEventListener('click', function () {
@@ -243,40 +236,15 @@ AFRAME.registerComponent('jenga-blok', {
     return nejlepsi;
   },
 
-  // Terč, ke kterému hráč hodil (vodorovný směr hodu se liší max. o 35°), nebo null.
-  tercVeSmeru: function (v) {
-    var smer = new THREE.Vector3(v.x, 0, v.z);
-    if (smer.lengthSq() < 0.0001) { return null; }
-    smer.normalize();
-    var pos = this.svetovaPozice(new THREE.Vector3());
-    var terce = document.querySelectorAll('[terc]');
-    var nejlepsi = null, nejmensiUhel = MAX_ODCHYLKA_MIRENI;
-    var cil = new THREE.Vector3();
-    for (var i = 0; i < terce.length; i++) {
-      terce[i].object3D.getWorldPosition(cil);
-      var kTerci = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z).normalize();
-      var uhel = THREE.MathUtils.radToDeg(smer.angleTo(kTerci));
-      if (uhel < nejmensiUhel) { nejmensiUhel = uhel; nejlepsi = terce[i]; }
-    }
-    return nejlepsi;
-  },
-
-  // Rychlost, se kterou blok obloukem doletí do středu terče. Počítá s tím, kde terč bude,
-  // až blok doletí. Bez "hodRuky" (PC) míří přesně, jinak opraví do strany jen část chyby.
-  doletNaTerc: function (terc, hodRuky) {
+  // Jen pro PC: rychlost, se kterou blok obloukem doletí do středu terče.
+  // Počítá s tím, kde terč bude, až blok doletí.
+  doletNaTerc: function (terc) {
     var k = terc.components.terc;
     var pos = this.svetovaPozice(new THREE.Vector3());
     var cil = k.pozice(this.el.sceneEl.time / 1000);
     var T = 0.35 + 0.2 * cil.distanceTo(pos);           // doba letu podle vzdálenosti
     cil = k.pozice(this.el.sceneEl.time / 1000 + T);    // kde bude terč po T sekundách
     var h = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z);
-    if (hodRuky) {
-      // Rozlož vodorovný směr na "ve směru hodu" a "do strany"; do strany oprav jen část.
-      var smer = new THREE.Vector3(hodRuky.x, 0, hodRuky.z).normalize();
-      var vpred = smer.clone().multiplyScalar(h.dot(smer));
-      var bok = h.clone().sub(vpred);
-      h = vpred.add(bok.multiplyScalar(OPRAVA_DO_STRANY));
-    }
     var v = new THREE.Vector3(h.x / T, (cil.y - pos.y) / T + 0.5 * GRAVITACE * T, h.z / T);
     return v;
   },
