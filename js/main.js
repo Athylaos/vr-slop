@@ -174,13 +174,15 @@ AFRAME.registerComponent('vez', {
 
 // Blok věže: po chycení se vytáhne z věže. Po puštění:
 //  - pomalý pohyb ruky (jen pustí) -> blok padá dolů (když je nad košem, trefí ho),
-//  - hod zhruba směrem ke koši (odchylka do 35°) -> asistence míření, blok do koše doletí,
+//  - hod skoro přímo na koš (odchylka do 15°) -> lehká asistence: výšku a sílu hodu
+//    dopočítá (blok doletí do správné vzdálenosti), do strany opraví jen polovinu chyby,
 //  - hod jinam -> blok letí směrem hodu a padá.
 // Pozice se měří ve světových souřadnicích (v ruce může být blok připojený k ruce).
 // Na PC: klik myší blok vytáhne a sám ho hodí do náhodného koše.
 var GRAVITACE = 9.8;
 var MIN_RYCHLOST_HODU = 0.5;   // m/s, pomalejší pohyb = jen puštění
-var MAX_ODCHYLKA_MIRENI = 35;  // stupně
+var MAX_ODCHYLKA_MIRENI = 15;  // stupně
+var OPRAVA_DO_STRANY = 0.5;    // 0 = žádná, 1 = úplná oprava míření do strany
 AFRAME.registerComponent('jenga-blok', {
   init: function () {
     var self = this;
@@ -205,7 +207,7 @@ AFRAME.registerComponent('jenga-blok', {
       var v = self.rychlostRuky();
       if (v.length() < MIN_RYCHLOST_HODU) { self.hod(new THREE.Vector3()); return; }
       var kos = self.kosVeSmeru(v);
-      self.hod(kos ? self.doletNaKos(kos) : v.multiplyScalar(1.3));
+      self.hod(kos ? self.doletNaKos(kos, v) : v.multiplyScalar(1.3));
     });
     // Klik myší na PC = vytažení a automatický hod. V brýlích se bloky chytají rukou.
     el.addEventListener('click', function () {
@@ -259,15 +261,24 @@ AFRAME.registerComponent('jenga-blok', {
     return nejlepsi;
   },
 
-  // Rychlost, se kterou blok obloukem doletí přesně do koše.
-  doletNaKos: function (kos) {
-    var cil = new THREE.Vector3();
-    kos.object3D.getWorldPosition(cil);
-    cil.y += kos.components.kos.data.vyska * 0.6;
+  // Rychlost, se kterou blok obloukem doletí ke koši. Počítá s tím, kde koš bude,
+  // až blok doletí. Bez "hodRuky" (PC) míří přesně, jinak opraví do strany jen část chyby.
+  doletNaKos: function (kos, hodRuky) {
+    var k = kos.components.kos;
     var pos = this.svetovaPozice(new THREE.Vector3());
-    var T = 0.5 + 0.25 * cil.distanceTo(pos); // doba letu podle vzdálenosti
-    var v = cil.sub(pos).divideScalar(T);
-    v.y += 0.5 * GRAVITACE * T;
+    var cil = k.pozice(this.el.sceneEl.time / 1000);
+    var T = 0.5 + 0.25 * cil.distanceTo(pos);           // doba letu podle vzdálenosti
+    cil = k.pozice(this.el.sceneEl.time / 1000 + T);    // kde bude koš po T sekundách
+    cil.y += k.data.vyska * 0.6;
+    var h = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z);
+    if (hodRuky) {
+      // Rozlož vodorovný směr na "ve směru hodu" a "do strany"; do strany oprav jen část.
+      var smer = new THREE.Vector3(hodRuky.x, 0, hodRuky.z).normalize();
+      var vpred = smer.clone().multiplyScalar(h.dot(smer));
+      var bok = h.clone().sub(vpred);
+      h = vpred.add(bok.multiplyScalar(OPRAVA_DO_STRANY));
+    }
+    var v = new THREE.Vector3(h.x / T, (cil.y - pos.y) / T + 0.5 * GRAVITACE * T, h.z / T);
     return v;
   },
 
@@ -321,9 +332,14 @@ AFRAME.registerComponent('jenga-blok', {
   }
 });
 
-// Koš: otevřený válec. Menší koš = víc bodů. Při zásahu blikne a přičte body.
+// Koš: otevřený válec, který létá vesmírem po vlastní dráze kolem bodu "stred".
+// Menší koš = víc bodů. Při zásahu blikne a přičte body.
 AFRAME.registerComponent('kos', {
   schema: {
+    stred: { type: 'vec3', default: { x: 0, y: 0.5, z: -1.5 } },
+    rozsah: { type: 'vec3', default: { x: 0.4, y: 0.2, z: 0.3 } }, // jak daleko se vzdálí od středu
+    rychlost: { type: 'number', default: 0.4 },
+    faze: { type: 'number', default: 0 },
     polomer: { type: 'number', default: 0.25 },
     vyska: { type: 'number', default: 0.3 },
     body: { type: 'int', default: 1 },
@@ -364,6 +380,22 @@ AFRAME.registerComponent('kos', {
     this.popisek.setAttribute('position', '0 ' + (d.vyska + 0.15) + ' 0');
     el.appendChild(this.popisek);
     this.stred = new THREE.Vector3();
+  },
+
+  // Poloha koše v čase t (sekundy) – používá ji i blok pro výpočet hodu.
+  pozice: function (t) {
+    var d = this.data;
+    var u = t * d.rychlost + d.faze;
+    return new THREE.Vector3(
+      d.stred.x + Math.sin(u) * d.rozsah.x,
+      d.stred.y + Math.sin(u * 1.7) * d.rozsah.y,
+      d.stred.z + Math.cos(u) * d.rozsah.z
+    );
+  },
+
+  tick: function (cas) {
+    this.el.object3D.position.copy(this.pozice(cas / 1000));
+    this.el.object3D.rotation.y = cas / 1000 * 0.5; // pomalé otáčení
   },
 
   textBodu: function () {
