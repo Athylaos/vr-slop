@@ -257,3 +257,35 @@ AFRAME.registerComponent('restart-hry', {
     });
   }
 });
+
+// Hvězdné nebe: mnoho barevných bodů na velké kouli kolem hráče, pomalu se otáčí.
+// Všechny hvězdy jsou jeden objekt (THREE.Points), takže to v brýlích nezpomaluje.
+AFRAME.registerComponent('hvezdy', {
+  schema: {
+    pocet: { type: 'int', default: 1500 },
+    polomer: { type: 'number', default: 60 }
+  },
+  init: function () {
+    var barvy = ['#ffffff', '#ffffff', '#ffe9a8', '#a8d8ff', '#ffb3e6'];
+    var pozice = [];
+    var barvyBodu = [];
+    var c = new THREE.Color();
+    for (var i = 0; i < this.data.pocet; i++) {
+      // Náhodný bod na kouli
+      var v = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      if (v.lengthSq() < 0.0001) { continue; }
+      v.normalize().multiplyScalar(this.data.polomer);
+      pozice.push(v.x, v.y, v.z);
+      c.set(barvy[i % barvy.length]);
+      barvyBodu.push(c.r, c.g, c.b);
+    }
+    var geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(pozice, 3));
+    geometrie.setAttribute('color', new THREE.Float32BufferAttribute(barvyBodu, 3));
+    var material = new THREE.PointsMaterial({ size: 0.25, vertexColors: true, sizeAttenuation: true, fog: false });
+    this.el.setObject3D('mesh', new THREE.Points(geometrie, material));
+  },
+  tick: function (cas, delta) {
+    this.el.object3D.rotation.y += 0.005 * Math.min(delta, 100) / 1000;
+  }
+});

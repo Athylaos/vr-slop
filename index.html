@@ -25,7 +25,18 @@
     </a-entity>
 
     <!-- ===== SCÉNA: Věž v prázdnotě ===== -->
-    <a-sky color="#2b1055"></a-sky>
+    <!-- Vesmír: tmavá obloha, hvězdy a planety v dálce -->
+    <a-sky color="#05010f"></a-sky>
+    <a-entity hvezdy="pocet: 1500; polomer: 60"></a-entity>
+    <!-- Velká planeta s prstencem vlevo nahoře -->
+    <a-entity position="-4 3.5 -4.5" rotation="20 0 15">
+      <a-sphere radius="1.1" color="#ff8fab"></a-sphere>
+      <a-torus radius="1.7" radius-tubular="0.08" rotation="80 0 0" color="#ffd6a5"></a-torus>
+    </a-entity>
+    <!-- Menší modrá planeta vpravo -->
+    <a-sphere position="4.5 2.5 -3" radius="0.6" color="#4cc9f0"></a-sphere>
+    <!-- Měsíc za hráčem -->
+    <a-sphere position="1.5 3 4.5" radius="0.4" color="#e0e0e0"></a-sphere>
 
     <!-- Plovoucí podstavec pod věží (vrch ve výšce 0.45 m) -->
     <a-cylinder position="0 0.43 -0.45" radius="0.2" height="0.04" color="#ffffff"></a-cylinder>
