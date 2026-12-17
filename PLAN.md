@@ -18,7 +18,7 @@ Hráč stojí v barevném prázdném vesmíru, kolem něj pomalu létají a toč
 - Když hráč vytáhne poslední blok patra (prostřední), patro zmizí a vše nad ním klesne o patro níž. Když zmizí nejvyšší patro, nejvyšším se stane předposlední.
 - Patro je stabilní, když má prostřední blok, nebo oba krajní. Když je některé patro (kromě aktuálně nejvyššího) nestabilní → věž spadne: bloky se rozletí do stran, ukáže se „KONEC“ a další bloky nejdou chytit.
 - Zmáčkne prstem tlačítko „Znovu“ → věž se postaví znovu, skóre 0.
-- Na PC: bloky mají i `class="clickable"`, klik myší = vytažení a automatický hod do náhodného koše (jen pro testování).
+- Na PC: bloky mají i `class="clickable"`, klik myší = vytažení a automatický hod do náhodného terče (jen pro testování).
 
 ## 4. Komponenty (`js/main.js`)
 - `vez` – postaví 10 × 3 bloků, eviduje, které bloky v patrech zbývají, maže prázdná patra (posun dolů), kontroluje stabilitu, počítá skóre a řídí konec/restart.
