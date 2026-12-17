@@ -141,7 +141,7 @@ AFRAME.registerComponent('vez', {
     this.postav();
   },
 
-  // Zavolá koš, když do něj hráč trefí blok.
+  // Zavolá terč, když ho hráč trefí blokem.
   pridejBody: function (body) {
     if (this.spadla) { return; }
     this.skore += body;
@@ -173,12 +173,12 @@ AFRAME.registerComponent('vez', {
 });
 
 // Blok věže: po chycení se vytáhne z věže. Po puštění:
-//  - pomalý pohyb ruky (jen pustí) -> blok padá dolů (když je nad košem, trefí ho),
-//  - hod skoro přímo na koš (odchylka do 15°) -> lehká asistence: výšku a sílu hodu
+//  - pomalý pohyb ruky (jen pustí) -> blok padá dolů (když padá přes terč, trefí ho),
+//  - hod skoro přímo na terč (odchylka do 15°) -> lehká asistence: výšku a sílu hodu
 //    dopočítá (blok doletí do správné vzdálenosti), do strany opraví jen polovinu chyby,
 //  - hod jinam -> blok letí směrem hodu a padá.
 // Pozice se měří ve světových souřadnicích (v ruce může být blok připojený k ruce).
-// Na PC: klik myší blok vytáhne a sám ho hodí do náhodného koše.
+// Na PC: klik myší blok vytáhne a sám ho hodí do náhodného terče.
 var GRAVITACE = 9.8;
 var MIN_RYCHLOST_HODU = 0.5;   // m/s, pomalejší pohyb = jen puštění
 var MAX_ODCHYLKA_MIRENI = 15;  // stupně
@@ -206,15 +206,15 @@ AFRAME.registerComponent('jenga-blok', {
       self.drzeny = false;
       var v = self.rychlostRuky();
       if (v.length() < MIN_RYCHLOST_HODU) { self.hod(new THREE.Vector3()); return; }
-      var kos = self.kosVeSmeru(v);
-      self.hod(kos ? self.doletNaKos(kos, v) : v.multiplyScalar(1.3));
+      var terc = self.tercVeSmeru(v);
+      self.hod(terc ? self.doletNaTerc(terc, v) : v.multiplyScalar(1.3));
     });
     // Klik myší na PC = vytažení a automatický hod. V brýlích se bloky chytají rukou.
     el.addEventListener('click', function () {
       if (veBrylich(el.sceneEl)) { return; }
       if (self.vytahni()) {
-        var kose = document.querySelectorAll('[kos]');
-        self.hod(self.doletNaKos(kose[Math.floor(Math.random() * kose.length)]));
+        var terce = document.querySelectorAll('[terc]');
+        self.hod(self.doletNaTerc(terce[Math.floor(Math.random() * terce.length)]));
       }
     });
   },
@@ -243,33 +243,32 @@ AFRAME.registerComponent('jenga-blok', {
     return nejlepsi;
   },
 
-  // Koš, ke kterému hráč hodil (vodorovný směr hodu se liší max. o 35°), nebo null.
-  kosVeSmeru: function (v) {
+  // Terč, ke kterému hráč hodil (vodorovný směr hodu se liší max. o 35°), nebo null.
+  tercVeSmeru: function (v) {
     var smer = new THREE.Vector3(v.x, 0, v.z);
     if (smer.lengthSq() < 0.0001) { return null; }
     smer.normalize();
     var pos = this.svetovaPozice(new THREE.Vector3());
-    var kose = document.querySelectorAll('[kos]');
+    var terce = document.querySelectorAll('[terc]');
     var nejlepsi = null, nejmensiUhel = MAX_ODCHYLKA_MIRENI;
     var cil = new THREE.Vector3();
-    for (var i = 0; i < kose.length; i++) {
-      kose[i].object3D.getWorldPosition(cil);
-      var kKosi = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z).normalize();
-      var uhel = THREE.MathUtils.radToDeg(smer.angleTo(kKosi));
-      if (uhel < nejmensiUhel) { nejmensiUhel = uhel; nejlepsi = kose[i]; }
+    for (var i = 0; i < terce.length; i++) {
+      terce[i].object3D.getWorldPosition(cil);
+      var kTerci = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z).normalize();
+      var uhel = THREE.MathUtils.radToDeg(smer.angleTo(kTerci));
+      if (uhel < nejmensiUhel) { nejmensiUhel = uhel; nejlepsi = terce[i]; }
     }
     return nejlepsi;
   },
 
-  // Rychlost, se kterou blok obloukem doletí ke koši. Počítá s tím, kde koš bude,
+  // Rychlost, se kterou blok obloukem doletí do středu terče. Počítá s tím, kde terč bude,
   // až blok doletí. Bez "hodRuky" (PC) míří přesně, jinak opraví do strany jen část chyby.
-  doletNaKos: function (kos, hodRuky) {
-    var k = kos.components.kos;
+  doletNaTerc: function (terc, hodRuky) {
+    var k = terc.components.terc;
     var pos = this.svetovaPozice(new THREE.Vector3());
     var cil = k.pozice(this.el.sceneEl.time / 1000);
-    var T = 0.5 + 0.25 * cil.distanceTo(pos);           // doba letu podle vzdálenosti
-    cil = k.pozice(this.el.sceneEl.time / 1000 + T);    // kde bude koš po T sekundách
-    cil.y += k.data.vyska * 0.6;
+    var T = 0.35 + 0.2 * cil.distanceTo(pos);           // doba letu podle vzdálenosti
+    cil = k.pozice(this.el.sceneEl.time / 1000 + T);    // kde bude terč po T sekundách
     var h = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z);
     if (hodRuky) {
       // Rozlož vodorovný směr na "ve směru hodu" a "do strany"; do strany oprav jen část.
@@ -308,16 +307,19 @@ AFRAME.registerComponent('jenga-blok', {
       var scena = this.el.sceneEl.object3D;
       if (o.parent && o.parent !== scena) { scena.attach(o); }
     }
-    var dt = Math.min(delta, 50) / 1000;
+    var dt = Math.min(delta, 100) / 1000;
     this.casLetu += dt;
-    this.rychlost.y -= GRAVITACE * dt;
+    // Přesný šikmý vrh: posun = v·dt − ½·g·dt², pak zpomalení rychlosti gravitací.
+    var predtim = o.position.clone();
     o.position.addScaledVector(this.rychlost, dt);
+    o.position.y -= 0.5 * GRAVITACE * dt * dt;
+    this.rychlost.y -= GRAVITACE * dt;
     o.rotation.y += 2 * dt;
     o.rotation.x += 1 * dt;
-    // Zásah koše?
-    var kose = document.querySelectorAll('[kos]');
-    for (var i = 0; i < kose.length; i++) {
-      if (kose[i].components.kos.zasahl(o.position, this.rychlost)) {
+    // Zásah terče? (blok proletěl jeho rovinou)
+    var terce = document.querySelectorAll('[terc]');
+    for (var i = 0; i < terce.length; i++) {
+      if (terce[i].components.terc.zasahl(predtim, o.position)) {
         this.odstran();
         return;
       }
@@ -332,16 +334,16 @@ AFRAME.registerComponent('jenga-blok', {
   }
 });
 
-// Koš: otevřený válec, který létá vesmírem po vlastní dráze kolem bodu "stred".
-// Menší koš = víc bodů. Při zásahu blikne a přičte body.
-AFRAME.registerComponent('kos', {
+// Terč: kulatý terč se soustřednými kruhy, natočený čelem k hráči.
+// Létá vesmírem po vlastní dráze kolem bodu "stred". Menší terč = víc bodů.
+// Zásah = blok proletí rovinou terče uvnitř jeho kruhu. Pak terč blikne, zazní zvuk a přičtou se body.
+AFRAME.registerComponent('terc', {
   schema: {
-    stred: { type: 'vec3', default: { x: 0, y: 0.5, z: -1.5 } },
+    stred: { type: 'vec3', default: { x: 0, y: 0.8, z: -1.5 } },
     rozsah: { type: 'vec3', default: { x: 0.4, y: 0.2, z: 0.3 } }, // jak daleko se vzdálí od středu
     rychlost: { type: 'number', default: 0.4 },
     faze: { type: 'number', default: 0 },
     polomer: { type: 'number', default: 0.25 },
-    vyska: { type: 'number', default: 0.3 },
     body: { type: 'int', default: 1 },
     barva: { default: '#ffca3a' },
     vez: { type: 'selector', default: '#vez' }
@@ -349,40 +351,39 @@ AFRAME.registerComponent('kos', {
   init: function () {
     var d = this.data;
     var el = this.el;
-    // Stěna (otevřený válec, vidět zevnitř i zvenku)
-    var stena = document.createElement('a-cylinder');
-    stena.setAttribute('radius', d.polomer);
-    stena.setAttribute('height', d.vyska);
-    stena.setAttribute('position', '0 ' + d.vyska / 2 + ' 0');
-    stena.setAttribute('open-ended', true);
-    stena.setAttribute('material', { color: d.barva, side: 'double', opacity: 0.85, transparent: true });
-    el.appendChild(stena);
-    // Dno
-    var dno = document.createElement('a-cylinder');
-    dno.setAttribute('radius', d.polomer);
-    dno.setAttribute('height', 0.02);
-    dno.setAttribute('color', d.barva);
-    el.appendChild(dno);
-    // Obruč nahoře (bliká při zásahu)
-    this.obruc = document.createElement('a-torus');
-    this.obruc.setAttribute('radius', d.polomer);
-    this.obruc.setAttribute('radius-tubular', 0.015);
-    this.obruc.setAttribute('rotation', '90 0 0');
-    this.obruc.setAttribute('position', '0 ' + d.vyska + ' 0');
-    this.obruc.setAttribute('color', '#ffffff');
-    el.appendChild(this.obruc);
+    // Soustředné kruhy (válečky otočené čelem k ose Z), střídavě barva a bílá.
+    this.kruhy = [];
+    var pocet = 4;
+    for (var i = 0; i < pocet; i++) {
+      var kruh = document.createElement('a-cylinder');
+      kruh.setAttribute('radius', d.polomer * (1 - i / pocet));
+      kruh.setAttribute('height', 0.02);
+      kruh.setAttribute('rotation', '90 0 0');
+      kruh.setAttribute('position', '0 0 ' + (i * 0.004));
+      kruh.setAttribute('color', i % 2 === 0 ? d.barva : '#ffffff');
+      el.appendChild(kruh);
+      this.kruhy.push(kruh);
+    }
+    // Žlutý střed
+    var stredTerce = document.createElement('a-cylinder');
+    stredTerce.setAttribute('radius', d.polomer * 0.12);
+    stredTerce.setAttribute('height', 0.02);
+    stredTerce.setAttribute('rotation', '90 0 0');
+    stredTerce.setAttribute('position', '0 0 ' + (pocet * 0.004));
+    stredTerce.setAttribute('color', '#ffca3a');
+    el.appendChild(stredTerce);
     // Popisek s počtem bodů
     this.popisek = document.createElement('a-text');
     this.popisek.setAttribute('value', this.textBodu());
     this.popisek.setAttribute('align', 'center');
     this.popisek.setAttribute('width', 2);
     this.popisek.setAttribute('color', '#ffffff');
-    this.popisek.setAttribute('position', '0 ' + (d.vyska + 0.15) + ' 0');
+    this.popisek.setAttribute('position', '0 ' + (d.polomer + 0.12) + ' 0');
     el.appendChild(this.popisek);
-    this.stred = new THREE.Vector3();
+    this.hrac = new THREE.Vector3(0, 1.2, 0); // přibližná výška očí hráče
   },
 
-  // Poloha koše v čase t (sekundy) – používá ji i blok pro výpočet hodu.
+  // Poloha terče v čase t (sekundy) – používá ji i blok pro výpočet hodu.
   pozice: function (t) {
     var d = this.data;
     var u = t * d.rychlost + d.faze;
@@ -394,8 +395,9 @@ AFRAME.registerComponent('kos', {
   },
 
   tick: function (cas) {
-    this.el.object3D.position.copy(this.pozice(cas / 1000));
-    this.el.object3D.rotation.y = cas / 1000 * 0.5; // pomalé otáčení
+    var o = this.el.object3D;
+    o.position.copy(this.pozice(cas / 1000));
+    o.lookAt(this.hrac); // čelem (osa +Z) k hráči
   },
 
   textBodu: function () {
@@ -403,31 +405,64 @@ AFRAME.registerComponent('kos', {
     return b + (b === 1 ? ' bod' : (b < 5 ? ' body' : ' bodu'));
   },
 
-  // Je bod uvnitř koše a padá dolů? Když ano, přičte body.
-  zasahl: function (pos, rychlost) {
-    var d = this.data;
-    this.el.object3D.getWorldPosition(this.stred);
-    var dx = pos.x - this.stred.x, dz = pos.z - this.stred.z;
-    var dy = pos.y - this.stred.y;
-    if (rychlost.y > 0 || dy < 0 || dy > d.vyska || dx * dx + dz * dz > d.polomer * d.polomer) {
-      return false;
-    }
-    if (d.vez) { d.vez.components.vez.pridejBody(d.body); }
+  // Proletěl blok (z bodu "odkud" do "kam") rovinou terče uvnitř kruhu? Když ano, přičte body.
+  zasahl: function (odkud, kam) {
+    var o = this.el.object3D;
+    var a = o.worldToLocal(odkud.clone());
+    var b = o.worldToLocal(kam.clone());
+    var okraj = 0.04; // tolerance kvůli velikosti bloku
+    if ((a.z > okraj && b.z > okraj) || (a.z < -okraj && b.z < -okraj)) { return false; }
+    // Bod průletu rovinou z = 0
+    var k = (a.z === b.z) ? 0 : a.z / (a.z - b.z);
+    k = Math.min(1, Math.max(0, k));
+    var x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+    var r = this.data.polomer + okraj;
+    if (x * x + y * y > r * r) { return false; }
+    if (this.data.vez) { this.data.vez.components.vez.pridejBody(this.data.body); }
     this.blikni();
+    zahrajZasah(this.data.body);
     return true;
   },
 
   blikni: function () {
     var self = this;
-    this.obruc.setAttribute('color', '#2ecc71');
+    var barva = this.data.barva;
+    this.kruhy.forEach(function (k, i) { k.setAttribute('color', i % 2 === 0 ? '#2ecc71' : '#ffffff'); });
     this.popisek.setAttribute('value', '+' + this.data.body + '!');
     clearTimeout(this.casovac);
     this.casovac = setTimeout(function () {
-      self.obruc.setAttribute('color', '#ffffff');
+      self.kruhy.forEach(function (k, i) { k.setAttribute('color', i % 2 === 0 ? barva : '#ffffff'); });
       self.popisek.setAttribute('value', self.textBodu());
     }, 800);
   }
 });
+
+// Zvuk zásahu: krátká stoupající melodie vytvořená přes Web Audio (bez zvukových souborů).
+// Čím víc bodů, tím víc tónů a vyšší.
+var zvukovyKontext = null;
+function zahrajZasah(body) {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { return; }
+  if (!zvukovyKontext) { zvukovyKontext = new AC(); }
+  var ctx = zvukovyKontext;
+  if (ctx.state === 'suspended') { ctx.resume(); }
+  var tony = [523, 659, 784, 1047]; // C5 E5 G5 C6
+  var pocet = Math.min(tony.length, body + 1);
+  for (var i = 0; i < pocet; i++) {
+    var start = ctx.currentTime + i * 0.09;
+    var osc = ctx.createOscillator();
+    var hlasitost = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = tony[i];
+    hlasitost.gain.setValueAtTime(0.0001, start);
+    hlasitost.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+    hlasitost.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+    osc.connect(hlasitost);
+    hlasitost.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.4);
+  }
+}
 
 // Tvar, který obíhá kolem hráče po kružnici, mírně se vlní nahoru a dolů a otáčí se.
 AFRAME.registerComponent('poletujici', {

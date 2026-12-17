@@ -13,8 +13,8 @@ Hráč stojí v barevném prázdném vesmíru, kolem něj pomalu létají a toč
 
 ## 3. Interakce
 - Chytí rukou blok věže (`grabbable`) → blok se odpojí od věže, skóre +1, věž zkontroluje stabilitu.
-- Puštěný blok (`pusteno`): pomalé puštění = padá dolů; hod skoro přímo na koš (do 15°) = lehká asistence (výšku a sílu dopočítá, do strany opraví jen polovinu chyby); hod jinam = letí směrem hodu a padá.
-- Koše létají vesmírem po vlastních drahách: velký zelený kolem -1 0.4 -1.7, střední modrý kolem 1 0.55 -2, malý červený kolem 0 0.9 -2.8.
+- Puštěný blok (`pusteno`): pomalé puštění = padá dolů; hod skoro přímo na terč (do 15°) = lehká asistence (výšku a sílu dopočítá, do strany opraví jen polovinu chyby); hod jinam = letí směrem hodu a padá. Zásah = blok proletí terčem, zazní zvuk (Web Audio) a přičtou se body.
+- Terče (soustředné kruhy, čelem k hráči) létají vesmírem po vlastních drahách: velký zelený kolem -1 0.9 -1.8, střední modrý kolem 1 1.1 -2.1, malý červený kolem 0 1.5 -2.9.
 - Když hráč vytáhne poslední blok patra (prostřední), patro zmizí a vše nad ním klesne o patro níž. Když zmizí nejvyšší patro, nejvyšším se stane předposlední.
 - Patro je stabilní, když má prostřední blok, nebo oba krajní. Když je některé patro (kromě aktuálně nejvyššího) nestabilní → věž spadne: bloky se rozletí do stran, ukáže se „KONEC“ a další bloky nejdou chytit.
 - Zmáčkne prstem tlačítko „Znovu“ → věž se postaví znovu, skóre 0.
@@ -23,7 +23,7 @@ Hráč stojí v barevném prázdném vesmíru, kolem něj pomalu létají a toč
 ## 4. Komponenty (`js/main.js`)
 - `vez` – postaví 10 × 3 bloků, eviduje, které bloky v patrech zbývají, maže prázdná patra (posun dolů), kontroluje stabilitu, počítá skóre a řídí konec/restart.
 - `jenga-blok` – na bloku poslouchá `uchopeno`/`click`, oznámí vytažení věži, měří rychlost ruky a po `pusteno` blok hodí (gravitace).
-- `kos` – otevřený koš s popiskem bodů, pozná zásah, přičte body a blikne.
+- `terc` – létající terč s popiskem bodů, pozná průlet bloku, přičte body, blikne a zahraje zvuk.
 - `poletujici` – tvar obíhá kolem hráče po kružnici a otáčí se (rychlost a poloměr v parametrech).
 - `restart-hry` – na tlačítku poslouchá `dotyk` a zavolá restart věže.
 
