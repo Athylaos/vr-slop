@@ -13,15 +13,17 @@ Hráč stojí v barevném prázdném vesmíru, kolem něj pomalu létají a toč
 
 ## 3. Interakce
 - Chytí rukou blok věže (`grabbable`) → blok se odpojí od věže, skóre +1, věž zkontroluje stabilitu.
-- Puštěný blok (`pusteno`) se pomalu odplouvá pryč do prázdnoty a zmizí.
+- Puštěný blok (`pusteno`) letí rychlostí ruky a padá. Když spadne do koše, hráč dostane body (malý koš 3, střední 2, velký 1). Netrefený blok zmizí v prázdnotě.
+- Koše: velký zelený -0.9 0.2 -1.4, střední modrý 0.9 0.35 -1.8, malý červený -0.5 0.6 -2.6.
 - Když hráč vytáhne poslední blok patra (prostřední), patro zmizí a vše nad ním klesne o patro níž. Když zmizí nejvyšší patro, nejvyšším se stane předposlední.
 - Patro je stabilní, když má prostřední blok, nebo oba krajní. Když je některé patro (kromě aktuálně nejvyššího) nestabilní → věž spadne: bloky se rozletí do stran, ukáže se „KONEC“ a další bloky nejdou chytit.
 - Zmáčkne prstem tlačítko „Znovu“ → věž se postaví znovu, skóre 0.
-- Na PC: bloky mají i `class="clickable"`, klik myší = vytažení bloku (jen pro testování).
+- Na PC: bloky mají i `class="clickable"`, klik myší = vytažení a automatický hod do náhodného koše (jen pro testování).
 
 ## 4. Komponenty (`js/main.js`)
 - `vez` – postaví 10 × 3 bloků, eviduje, které bloky v patrech zbývají, maže prázdná patra (posun dolů), kontroluje stabilitu, počítá skóre a řídí konec/restart.
-- `jenga-blok` – na bloku poslouchá `uchopeno`/`click`, oznámí vytažení věži a po `pusteno` blok odletí a zmizí.
+- `jenga-blok` – na bloku poslouchá `uchopeno`/`click`, oznámí vytažení věži, měří rychlost ruky a po `pusteno` blok hodí (gravitace).
+- `kos` – otevřený koš s popiskem bodů, pozná zásah, přičte body a blikne.
 - `poletujici` – tvar obíhá kolem hráče po kružnici a otáčí se (rychlost a poloměr v parametrech).
 - `restart-hry` – na tlačítku poslouchá `dotyk` a zavolá restart věže.
 

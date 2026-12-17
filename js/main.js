@@ -71,8 +71,6 @@ AFRAME.registerComponent('vez', {
       if (b !== -1) { this.patra[p][b] = null; patro = p; break; }
     }
     if (patro === -1) { return false; }
-    this.skore++;
-    this.ukazSkore();
     // Prázdné patro zmizí. Když nebylo nejvyšší, vše nad ním klesne o patro níž
     // (u nejvyššího patra se jen předposlední stane nejvyšším).
     var pt = this.patra[patro];
@@ -143,6 +141,13 @@ AFRAME.registerComponent('vez', {
     this.postav();
   },
 
+  // Zavolá koš, když do něj hráč trefí blok.
+  pridejBody: function (body) {
+    if (this.spadla) { return; }
+    this.skore += body;
+    this.ukazSkore();
+  },
+
   ukazSkore: function () {
     if (this.data.skore) { this.data.skore.setAttribute('value', 'Skore: ' + this.skore); }
   },
@@ -167,22 +172,37 @@ AFRAME.registerComponent('vez', {
   }
 });
 
-// Blok věže: po chycení (nebo kliknutí na PC) se vytáhne, po puštění odletí a zmizí.
+// Blok věže: po chycení se vytáhne z věže. Po puštění letí rychlostí ruky
+// a padá (gravitace). Když spadne do koše, hráč dostane body.
+// Na PC: klik myší blok vytáhne a sám ho hodí do náhodného koše.
+var GRAVITACE = 9.8;
 AFRAME.registerComponent('jenga-blok', {
   init: function () {
     var self = this;
     var el = this.el;
     this.vytazeny = false;
-    this.odlet = 0; // čas odletu v sekundách (0 = neodlétá)
+    this.drzeny = false;
+    this.leti = false;
+    this.casLetu = 0;
+    this.rychlost = new THREE.Vector3();
+    this.historie = []; // poslední pozice v ruce (pro výpočet rychlosti hodu)
 
-    el.addEventListener('uchopeno', function () { self.vytahni(); });
-    el.addEventListener('pusteno', function () {
-      if (self.vytazeny) { self.zacniOdlet(); }
+    el.addEventListener('uchopeno', function () {
+      if (self.leti) { return; }
+      if (self.vytazeny || self.vytahni()) {
+        self.drzeny = true;
+        self.historie = [];
+      }
     });
-    // Klik myší na PC = vytažení. V brýlích se bloky jen chytají rukou.
+    el.addEventListener('pusteno', function () {
+      if (!self.drzeny) { return; }
+      self.drzeny = false;
+      self.hod(self.rychlostRuky());
+    });
+    // Klik myší na PC = vytažení a automatický hod. V brýlích se bloky chytají rukou.
     el.addEventListener('click', function () {
       if (veBrylich(el.sceneEl)) { return; }
-      if (self.vytahni()) { self.zacniOdlet(); }
+      if (self.vytahni()) { self.hod(self.mirNaKos()); }
     });
   },
 
@@ -196,29 +216,142 @@ AFRAME.registerComponent('jenga-blok', {
     return true;
   },
 
-  zacniOdlet: function () {
-    if (this.odlet) { return; }
-    this.odlet = 0.001;
-    // Směr pryč od hráče (hráč stojí v počátku), trochu nahoru.
-    var pos = this.el.object3D.position;
-    this.smer = new THREE.Vector3(pos.x, 0, pos.z);
-    if (this.smer.lengthSq() < 0.0001) { this.smer.set(0, 0, -1); }
-    this.smer.normalize().multiplyScalar(0.5);
-    this.smer.y = 0.3;
+  // Rychlost ruky = posun za posledních cca 0,1 s.
+  rychlostRuky: function () {
+    var h = this.historie;
+    if (h.length < 2) { return new THREE.Vector3(); }
+    var prvni = h[0], posledni = h[h.length - 1];
+    var dt = (posledni.cas - prvni.cas) / 1000;
+    if (dt <= 0) { return new THREE.Vector3(); }
+    return posledni.pos.clone().sub(prvni.pos).divideScalar(dt);
+  },
+
+  // Rychlost, se kterou blok doletí přesně do náhodného koše (pro PC).
+  mirNaKos: function () {
+    var kose = document.querySelectorAll('[kos]');
+    if (!kose.length) { return new THREE.Vector3(0, 2, -2); }
+    var kos = kose[Math.floor(Math.random() * kose.length)];
+    var cil = new THREE.Vector3();
+    kos.object3D.getWorldPosition(cil);
+    cil.y += kos.components.kos.data.vyska * 0.6;
+    var T = 0.9; // doba letu v sekundách
+    var v = cil.sub(this.el.object3D.position).divideScalar(T);
+    v.y += 0.5 * GRAVITACE * T;
+    return v;
+  },
+
+  hod: function (rychlost) {
+    this.leti = true;
+    this.casLetu = 0;
+    this.rychlost.copy(rychlost);
   },
 
   tick: function (cas, delta) {
-    if (!this.odlet) { return; }
-    var dt = Math.min(delta, 100) / 1000;
-    this.odlet += dt;
     var o = this.el.object3D;
-    o.position.addScaledVector(this.smer, dt);
+    // Blok v ruce: zapamatuj si pozice za posledních 100 ms.
+    if (this.drzeny) {
+      this.historie.push({ pos: o.position.clone(), cas: cas });
+      while (this.historie.length > 2 && cas - this.historie[0].cas > 100) { this.historie.shift(); }
+      return;
+    }
+    if (!this.leti) { return; }
+    var dt = Math.min(delta, 50) / 1000;
+    this.casLetu += dt;
+    this.rychlost.y -= GRAVITACE * dt;
+    o.position.addScaledVector(this.rychlost, dt);
     o.rotation.y += 2 * dt;
     o.rotation.x += 1 * dt;
-    // Po 4 s blok zmizí v prázdnotě.
-    if (this.odlet > 4 && this.el.parentNode) {
-      this.el.parentNode.removeChild(this.el);
+    // Zásah koše?
+    var kose = document.querySelectorAll('[kos]');
+    for (var i = 0; i < kose.length; i++) {
+      if (kose[i].components.kos.zasahl(o.position, this.rychlost)) {
+        this.odstran();
+        return;
+      }
     }
+    // Netrefil: po 4 s nebo hluboko dole blok zmizí v prázdnotě.
+    if (this.casLetu > 4 || o.position.y < -5) { this.odstran(); }
+  },
+
+  odstran: function () {
+    this.leti = false;
+    if (this.el.parentNode) { this.el.parentNode.removeChild(this.el); }
+  }
+});
+
+// Koš: otevřený válec. Menší koš = víc bodů. Při zásahu blikne a přičte body.
+AFRAME.registerComponent('kos', {
+  schema: {
+    polomer: { type: 'number', default: 0.25 },
+    vyska: { type: 'number', default: 0.3 },
+    body: { type: 'int', default: 1 },
+    barva: { default: '#ffca3a' },
+    vez: { type: 'selector', default: '#vez' }
+  },
+  init: function () {
+    var d = this.data;
+    var el = this.el;
+    // Stěna (otevřený válec, vidět zevnitř i zvenku)
+    var stena = document.createElement('a-cylinder');
+    stena.setAttribute('radius', d.polomer);
+    stena.setAttribute('height', d.vyska);
+    stena.setAttribute('position', '0 ' + d.vyska / 2 + ' 0');
+    stena.setAttribute('open-ended', true);
+    stena.setAttribute('material', { color: d.barva, side: 'double', opacity: 0.85, transparent: true });
+    el.appendChild(stena);
+    // Dno
+    var dno = document.createElement('a-cylinder');
+    dno.setAttribute('radius', d.polomer);
+    dno.setAttribute('height', 0.02);
+    dno.setAttribute('color', d.barva);
+    el.appendChild(dno);
+    // Obruč nahoře (bliká při zásahu)
+    this.obruc = document.createElement('a-torus');
+    this.obruc.setAttribute('radius', d.polomer);
+    this.obruc.setAttribute('radius-tubular', 0.015);
+    this.obruc.setAttribute('rotation', '90 0 0');
+    this.obruc.setAttribute('position', '0 ' + d.vyska + ' 0');
+    this.obruc.setAttribute('color', '#ffffff');
+    el.appendChild(this.obruc);
+    // Popisek s počtem bodů
+    this.popisek = document.createElement('a-text');
+    this.popisek.setAttribute('value', this.textBodu());
+    this.popisek.setAttribute('align', 'center');
+    this.popisek.setAttribute('width', 2);
+    this.popisek.setAttribute('color', '#ffffff');
+    this.popisek.setAttribute('position', '0 ' + (d.vyska + 0.15) + ' 0');
+    el.appendChild(this.popisek);
+    this.stred = new THREE.Vector3();
+  },
+
+  textBodu: function () {
+    var b = this.data.body;
+    return b + (b === 1 ? ' bod' : (b < 5 ? ' body' : ' bodu'));
+  },
+
+  // Je bod uvnitř koše a padá dolů? Když ano, přičte body.
+  zasahl: function (pos, rychlost) {
+    var d = this.data;
+    this.el.object3D.getWorldPosition(this.stred);
+    var dx = pos.x - this.stred.x, dz = pos.z - this.stred.z;
+    var dy = pos.y - this.stred.y;
+    if (rychlost.y > 0 || dy < 0 || dy > d.vyska || dx * dx + dz * dz > d.polomer * d.polomer) {
+      return false;
+    }
+    if (d.vez) { d.vez.components.vez.pridejBody(d.body); }
+    this.blikni();
+    return true;
+  },
+
+  blikni: function () {
+    var self = this;
+    this.obruc.setAttribute('color', '#2ecc71');
+    this.popisek.setAttribute('value', '+' + this.data.body + '!');
+    clearTimeout(this.casovac);
+    this.casovac = setTimeout(function () {
+      self.obruc.setAttribute('color', '#ffffff');
+      self.popisek.setAttribute('value', self.textBodu());
+    }, 800);
   }
 });
 

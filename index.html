@@ -44,6 +44,11 @@
     <!-- Věž: bloky vytvoří komponenta "vez" (vrch podstavce = pozice věže) -->
     <a-entity id="vez" vez="skore: #skore; konec: #konec" position="0 0.45 -0.45"></a-entity>
 
+    <!-- Koše: hoď do nich vytažený blok. Menší a dál = víc bodů. -->
+    <a-entity kos="polomer: 0.35; body: 1; barva: #8ac926" position="-0.9 0.2 -1.4"></a-entity>
+    <a-entity kos="polomer: 0.25; body: 2; barva: #1982c4" position="0.9 0.35 -1.8"></a-entity>
+    <a-entity kos="polomer: 0.15; body: 3; barva: #ff595e" position="-0.5 0.6 -2.6"></a-entity>
+
     <!-- Tlačítko Znovu: zmáčkni prstem -->
     <a-cylinder position="0.3 0.68 -0.4" radius="0.06" height="0.02" color="#444"></a-cylinder>
     <a-cylinder tlacitko restart-hry="vez: #vez" position="0.3 0.705 -0.4" radius="0.05" height="0.03" color="#2ecc71"></a-cylinder>
