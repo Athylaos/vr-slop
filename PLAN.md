@@ -13,7 +13,7 @@ Hráč stojí v barevném prázdném vesmíru, kolem něj pomalu létají a toč
 
 ## 3. Interakce
 - Chytí rukou blok věže (`grabbable`) → blok se odpojí od věže, skóre +1, věž zkontroluje stabilitu.
-- Puštěný blok (`pusteno`) letí rychlostí ruky a padá. Když spadne do koše, hráč dostane body (malý koš 3, střední 2, velký 1). Netrefený blok zmizí v prázdnotě.
+- Puštěný blok (`pusteno`): pomalé puštění = padá dolů; hod zhruba směrem ke koši (do 35°) = asistence míření, blok do koše doletí; hod jinam = letí směrem hodu a padá. Když spadne do koše, hráč dostane body (malý koš 3, střední 2, velký 1). Netrefený blok zmizí v prázdnotě.
 - Koše: velký zelený -0.9 0.2 -1.4, střední modrý 0.9 0.35 -1.8, malý červený -0.5 0.6 -2.6.
 - Když hráč vytáhne poslední blok patra (prostřední), patro zmizí a vše nad ním klesne o patro níž. Když zmizí nejvyšší patro, nejvyšším se stane předposlední.
 - Patro je stabilní, když má prostřední blok, nebo oba krajní. Když je některé patro (kromě aktuálně nejvyššího) nestabilní → věž spadne: bloky se rozletí do stran, ukáže se „KONEC“ a další bloky nejdou chytit.

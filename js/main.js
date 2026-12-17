@@ -172,10 +172,15 @@ AFRAME.registerComponent('vez', {
   }
 });
 
-// Blok věže: po chycení se vytáhne z věže. Po puštění letí rychlostí ruky
-// a padá (gravitace). Když spadne do koše, hráč dostane body.
+// Blok věže: po chycení se vytáhne z věže. Po puštění:
+//  - pomalý pohyb ruky (jen pustí) -> blok padá dolů (když je nad košem, trefí ho),
+//  - hod zhruba směrem ke koši (odchylka do 35°) -> asistence míření, blok do koše doletí,
+//  - hod jinam -> blok letí směrem hodu a padá.
+// Pozice se měří ve světových souřadnicích (v ruce může být blok připojený k ruce).
 // Na PC: klik myší blok vytáhne a sám ho hodí do náhodného koše.
 var GRAVITACE = 9.8;
+var MIN_RYCHLOST_HODU = 0.5;   // m/s, pomalejší pohyb = jen puštění
+var MAX_ODCHYLKA_MIRENI = 35;  // stupně
 AFRAME.registerComponent('jenga-blok', {
   init: function () {
     var self = this;
@@ -197,12 +202,18 @@ AFRAME.registerComponent('jenga-blok', {
     el.addEventListener('pusteno', function () {
       if (!self.drzeny) { return; }
       self.drzeny = false;
-      self.hod(self.rychlostRuky());
+      var v = self.rychlostRuky();
+      if (v.length() < MIN_RYCHLOST_HODU) { self.hod(new THREE.Vector3()); return; }
+      var kos = self.kosVeSmeru(v);
+      self.hod(kos ? self.doletNaKos(kos) : v.multiplyScalar(1.3));
     });
     // Klik myší na PC = vytažení a automatický hod. V brýlích se bloky chytají rukou.
     el.addEventListener('click', function () {
       if (veBrylich(el.sceneEl)) { return; }
-      if (self.vytahni()) { self.hod(self.mirNaKos()); }
+      if (self.vytahni()) {
+        var kose = document.querySelectorAll('[kos]');
+        self.hod(self.doletNaKos(kose[Math.floor(Math.random() * kose.length)]));
+      }
     });
   },
 
@@ -216,32 +227,57 @@ AFRAME.registerComponent('jenga-blok', {
     return true;
   },
 
-  // Rychlost ruky = posun za posledních cca 0,1 s.
+  // Rychlost ruky: nejrychlejší úsek pohybu za posledních cca 0,15 s
+  // (při štípnutí na puštění se ruka už zpomaluje).
   rychlostRuky: function () {
     var h = this.historie;
-    if (h.length < 2) { return new THREE.Vector3(); }
-    var prvni = h[0], posledni = h[h.length - 1];
-    var dt = (posledni.cas - prvni.cas) / 1000;
-    if (dt <= 0) { return new THREE.Vector3(); }
-    return posledni.pos.clone().sub(prvni.pos).divideScalar(dt);
+    var nejlepsi = new THREE.Vector3();
+    for (var i = 0; i + 2 < h.length; i++) {
+      var dt = (h[i + 2].cas - h[i].cas) / 1000;
+      if (dt <= 0) { continue; }
+      var v = h[i + 2].pos.clone().sub(h[i].pos).divideScalar(dt);
+      if (v.length() > nejlepsi.length()) { nejlepsi = v; }
+    }
+    return nejlepsi;
   },
 
-  // Rychlost, se kterou blok doletí přesně do náhodného koše (pro PC).
-  mirNaKos: function () {
+  // Koš, ke kterému hráč hodil (vodorovný směr hodu se liší max. o 35°), nebo null.
+  kosVeSmeru: function (v) {
+    var smer = new THREE.Vector3(v.x, 0, v.z);
+    if (smer.lengthSq() < 0.0001) { return null; }
+    smer.normalize();
+    var pos = this.svetovaPozice(new THREE.Vector3());
     var kose = document.querySelectorAll('[kos]');
-    if (!kose.length) { return new THREE.Vector3(0, 2, -2); }
-    var kos = kose[Math.floor(Math.random() * kose.length)];
+    var nejlepsi = null, nejmensiUhel = MAX_ODCHYLKA_MIRENI;
+    var cil = new THREE.Vector3();
+    for (var i = 0; i < kose.length; i++) {
+      kose[i].object3D.getWorldPosition(cil);
+      var kKosi = new THREE.Vector3(cil.x - pos.x, 0, cil.z - pos.z).normalize();
+      var uhel = THREE.MathUtils.radToDeg(smer.angleTo(kKosi));
+      if (uhel < nejmensiUhel) { nejmensiUhel = uhel; nejlepsi = kose[i]; }
+    }
+    return nejlepsi;
+  },
+
+  // Rychlost, se kterou blok obloukem doletí přesně do koše.
+  doletNaKos: function (kos) {
     var cil = new THREE.Vector3();
     kos.object3D.getWorldPosition(cil);
     cil.y += kos.components.kos.data.vyska * 0.6;
-    var T = 0.9; // doba letu v sekundách
-    var v = cil.sub(this.el.object3D.position).divideScalar(T);
+    var pos = this.svetovaPozice(new THREE.Vector3());
+    var T = 0.5 + 0.25 * cil.distanceTo(pos); // doba letu podle vzdálenosti
+    var v = cil.sub(pos).divideScalar(T);
     v.y += 0.5 * GRAVITACE * T;
     return v;
   },
 
+  svetovaPozice: function (cil) {
+    return this.el.object3D.getWorldPosition(cil);
+  },
+
   hod: function (rychlost) {
     this.leti = true;
+    this.prvniSnimek = true;
     this.casLetu = 0;
     this.rychlost.copy(rychlost);
   },
@@ -250,11 +286,17 @@ AFRAME.registerComponent('jenga-blok', {
     var o = this.el.object3D;
     // Blok v ruce: zapamatuj si pozice za posledních 100 ms.
     if (this.drzeny) {
-      this.historie.push({ pos: o.position.clone(), cas: cas });
-      while (this.historie.length > 2 && cas - this.historie[0].cas > 100) { this.historie.shift(); }
+      this.historie.push({ pos: this.svetovaPozice(new THREE.Vector3()), cas: cas });
+      while (this.historie.length > 3 && cas - this.historie[0].cas > 150) { this.historie.shift(); }
       return;
     }
     if (!this.leti) { return; }
+    // Pokud blok po puštění zůstal připojený k ruce, vrať ho do scény (se zachováním polohy).
+    if (this.prvniSnimek) {
+      this.prvniSnimek = false;
+      var scena = this.el.sceneEl.object3D;
+      if (o.parent && o.parent !== scena) { scena.attach(o); }
+    }
     var dt = Math.min(delta, 50) / 1000;
     this.casLetu += dt;
     this.rychlost.y -= GRAVITACE * dt;
