@@ -4,7 +4,7 @@
  */
 
 var BARVY_BLOKU = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
-var POCET_PATER = 6;
+var POCET_PATER = 10;
 var DELKA = 0.24, VYSKA = 0.06, SIRKA = 0.08;
 
 // Věž: postaví bloky, hlídá stabilitu pater, počítá skóre, řídí konec a restart.
@@ -16,6 +16,7 @@ AFRAME.registerComponent('vez', {
   init: function () {
     this.bloky = [];      // všechny vytvořené bloky (kvůli restartu)
     this.padajici = [];   // bloky rozletující se po pádu věže
+    this.klesajici = [];  // bloky, které se posouvají o patro níž
     // Bloky čekají, až bude scéna načtená (potřebujeme pozici věže ve světě).
     var self = this;
     if (this.el.sceneEl.hasLoaded) { this.postav(); }
@@ -30,9 +31,10 @@ AFRAME.registerComponent('vez', {
     this.skore = 0;
     this.spadla = false;
     this.padajici = [];
+    this.klesajici = [];
     var index = 0;
     for (var p = 0; p < POCET_PATER; p++) {
-      this.patra.push([true, true, true]);
+      this.patra.push([null, null, null]); // v patře jsou odkazy na bloky
       var otocene = p % 2 === 1; // lichá patra jsou otočená o 90°
       for (var b = 0; b < 3; b++) {
         var posun = (b - 1) * SIRKA;
@@ -48,8 +50,9 @@ AFRAME.registerComponent('vez', {
         });
         blok.setAttribute('class', 'clickable');
         blok.setAttribute('grabbable', '');
-        blok.setAttribute('jenga-blok', { patro: p, pozice: b });
+        blok.setAttribute('jenga-blok', '');
         this.el.sceneEl.appendChild(blok);
+        this.patra[p][b] = blok;
         this.bloky.push(blok);
         index++;
       }
@@ -59,18 +62,47 @@ AFRAME.registerComponent('vez', {
   },
 
   // Zavolá blok, když ho hráč vytáhne.
-  vytazen: function (blok, patro, pozice) {
+  vytazen: function (blok) {
     if (this.spadla) { return false; }
-    this.patra[patro][pozice] = false;
+    // Najdi patro a pozici bloku.
+    var patro = -1;
+    for (var p = 0; p < this.patra.length; p++) {
+      var b = this.patra[p].indexOf(blok);
+      if (b !== -1) { this.patra[p][b] = null; patro = p; break; }
+    }
+    if (patro === -1) { return false; }
     this.skore++;
     this.ukazSkore();
+    // Prázdné patro zmizí. Když nebylo nejvyšší, vše nad ním klesne o patro níž
+    // (u nejvyššího patra se jen předposlední stane nejvyšším).
+    var pt = this.patra[patro];
+    if (!pt[0] && !pt[1] && !pt[2]) {
+      this.patra.splice(patro, 1);
+      this.posunDolu(patro);
+    }
     if (!this.jeStabilni()) { this.spadni(blok); }
     return true;
   },
 
+  // Bloky od patra "odPatra" výš se plynule posunou o jedno patro dolů.
+  posunDolu: function (odPatra) {
+    for (var p = odPatra; p < this.patra.length; p++) {
+      for (var b = 0; b < 3; b++) {
+        var blok = this.patra[p][b];
+        if (!blok) { continue; }
+        var cil = null;
+        for (var i = 0; i < this.klesajici.length; i++) {
+          if (this.klesajici[i].el === blok) { cil = this.klesajici[i]; }
+        }
+        if (cil) { cil.y -= VYSKA; }
+        else { this.klesajici.push({ el: blok, y: blok.object3D.position.y - VYSKA }); }
+      }
+    }
+  },
+
   // Patro drží, když má prostřední blok, nebo oba krajní. Nejvyšší patro nic nenese.
   jeStabilni: function () {
-    for (var p = 0; p < POCET_PATER - 1; p++) {
+    for (var p = 0; p < this.patra.length - 1; p++) {
       var pt = this.patra[p];
       if (!(pt[1] || (pt[0] && pt[2]))) { return false; }
     }
@@ -80,6 +112,7 @@ AFRAME.registerComponent('vez', {
   // Věž spadne: zbylé bloky se rozletí do stran, ukáže se KONEC.
   spadni: function (vytazenyBlok) {
     this.spadla = true;
+    this.klesajici = [];
     var stred = new THREE.Vector3();
     this.el.object3D.getWorldPosition(stred);
     for (var i = 0; i < this.bloky.length; i++) {
@@ -114,10 +147,15 @@ AFRAME.registerComponent('vez', {
     if (this.data.skore) { this.data.skore.setAttribute('value', 'Skore: ' + this.skore); }
   },
 
-  // Animace rozletu po pádu věže.
+  // Animace klesání o patro a rozletu po pádu věže.
   tick: function (cas, delta) {
-    if (!this.padajici.length) { return; }
     var dt = Math.min(delta, 100) / 1000;
+    for (var k = this.klesajici.length - 1; k >= 0; k--) {
+      var kl = this.klesajici[k];
+      var poz = kl.el.object3D.position;
+      poz.y = Math.max(kl.y, poz.y - 0.15 * dt);
+      if (poz.y <= kl.y) { this.klesajici.splice(k, 1); }
+    }
     for (var i = 0; i < this.padajici.length; i++) {
       var p = this.padajici[i];
       var o = p.el.object3D;
@@ -131,10 +169,6 @@ AFRAME.registerComponent('vez', {
 
 // Blok věže: po chycení (nebo kliknutí na PC) se vytáhne, po puštění odletí a zmizí.
 AFRAME.registerComponent('jenga-blok', {
-  schema: {
-    patro: { type: 'int', default: 0 },
-    pozice: { type: 'int', default: 0 }
-  },
   init: function () {
     var self = this;
     var el = this.el;
@@ -156,7 +190,7 @@ AFRAME.registerComponent('jenga-blok', {
   vytahni: function () {
     if (this.vytazeny) { return false; }
     var vez = document.querySelector('[vez]');
-    if (!vez || !vez.components.vez.vytazen(this.el, this.data.patro, this.data.pozice)) { return false; }
+    if (!vez || !vez.components.vez.vytazen(this.el)) { return false; }
     this.vytazeny = true;
     this.el.classList.remove('clickable');
     return true;
